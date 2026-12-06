@@ -83,6 +83,12 @@ can be converted to `perf script`-like output via
 dune exec -- rocq-perf.perf-script /path/to/file.json > output.script
 ```
 
+## Rocq Style
+
+- Put one module path on each `Require` line:
+  `Require Import a.single.path.` or `Require Export a.single.path.`.
+  Do not write `Require Import a.path another.path.`
+
 ## Scope
 
 This top-level `AGENTS.md` is workspace-wide guidance. Nested `AGENTS.md` files
