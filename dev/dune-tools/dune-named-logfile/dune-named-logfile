@@ -18,8 +18,17 @@ set -o pipefail
 # - SL_DUNE_LOG_APPEND: if non-empty, append data at the end of the file that
 #   is specified by SL_DUNE_LOG_FILE instead of overwriting it.
 
-SELF=$(realpath $0)
-DUNE=$(realpath "${SL_DUNE_ORIGINAL:=$(which dune)}")
+SELF=$(realpath "$0")
+if [ -z "${SL_DUNE_ORIGINAL}" ]; then
+  DUNE_IN_PATH=$(which dune) || {
+    echo "Cannot find dune in PATH." > /dev/stderr;
+    echo "Set SL_DUNE_ORIGINAL to the original dune binary path." > /dev/stderr;
+    exit 1;
+  }
+  DUNE=$(realpath "${DUNE_IN_PATH}")
+else
+  DUNE=$(realpath "${SL_DUNE_ORIGINAL}")
+fi
 
 if [ -z "${SL_DUNE_ORIGINAL}" ] && [ "${SELF}" -ef "${DUNE}" ]; then
   echo "Cannot find original dune binary." >> /dev/stderr
