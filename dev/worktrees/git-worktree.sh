@@ -171,7 +171,7 @@ case "$cmd" in
 		sayDo [ -e ${orig_main_repo}/bluerock/bhv/conf.mk ] && cp ${orig_main_repo}/bluerock/bhv/conf.mk ${new_main_repo}/bluerock/bhv/
 		sayDo [ -e ${orig_main_repo}/bluerock/NOVA/Makefile.conf ] && cp ${orig_main_repo}/bluerock/NOVA/Makefile.conf ${new_main_repo}/bluerock/NOVA/
 		sayDo cd ${new_main_repo}
-		sayDo make ide-prepare
+		sayDo "if command -v dune > /dev/null; then make ide-prepare; else echo 'dune not in PATH: skip make ide-prepare'; fi"
 		sayDo direnv allow
 		exit $?
 		;;
