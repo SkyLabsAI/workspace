@@ -56,7 +56,7 @@ depends: [
   "ctypes" {= "0.24.0"}
   "ctypes-foreign" {= "0.24.0"}
   "dot-merlin-reader" {= "5.9.1-505"}
-  "dune" {= "3.26.0+sl.20261204"}
+  "dune" {= "3.26.0+sl.20261204~parallel-cache-restore"}
   "dune-build-info" {= "3.26.0+sl.20261204"}
   "dune-configurator" {= "3.26.0+sl.20261204"}
   "dune-rpc" {= "3.26.0+sl.20261204"}
