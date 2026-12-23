@@ -89,6 +89,12 @@ dune exec -- rocq-perf.perf-script /path/to/file.json > output.script
   `Require Import a.single.path.` or `Require Export a.single.path.`.
   Do not write `Require Import a.path another.path.`
 
+## Developer Notes
+
+Before you work with CI, pull requests or local builds, read the index in
+[docs/dev-notes/README.md](docs/dev-notes/README.md). When you learn a lesson
+that will recur, add it there in a pull request.
+
 ## Scope
 
 This top-level `AGENTS.md` is workspace-wide guidance. Nested `AGENTS.md` files
