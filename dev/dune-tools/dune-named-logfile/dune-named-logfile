@@ -18,6 +18,10 @@ set -o pipefail
 # - SL_DUNE_LOG_APPEND: if non-empty, append data at the end of the file that
 #   is specified by SL_DUNE_LOG_FILE instead of overwriting it.
 
+if [ -z "${SL_DUNE_ORIGINAL}" ] && ! which dune > /dev/null; then
+  echo "Cannot find dune in PATH (SL_DUNE_ORIGINAL is not set)." >&2; exit 1;
+fi
+
 SELF=$(realpath $0)
 DUNE=$(realpath "${SL_DUNE_ORIGINAL:=$(which dune)}")
 
