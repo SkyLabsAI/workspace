@@ -47,6 +47,33 @@ term2 - workspace $ echo "- fmdeps/auto/some-other-project/that-spec.v" >> build
 
 Since `dune build @foo-bar --watch` is still running, as we modify our code and specs, we'll keep getting feed back on the files that we accidentally broke.
 
+# Waiting for files
+
+With `dune build @build-list --watch` running, use a second terminal in the
+workspace environment:
+
+```sh
+dev/build-list/build-list.py wait
+```
+
+This prints the absolute path of `$WORKSPACE/dev/build-list/build-list.yml`,
+reads it once, and polls the running Dune server every two seconds. For
+`@foo-bar`, use `dev/build-list/build-list.py wait foo-bar`. Use `wait -C DIR`
+to override the workspace root.
+
+Each file is reported once. An error in one file does not stop the wait for
+the others. Exit status is 0 if all watched files built, 1 if any failed or
+Dune stopped responding, and 2 for an invalid or empty list. Aliases, globs
+and verbatim dependencies are explicitly skipped because they have no single
+output to check. A list with only skipped entries is an error.
+
+The check uses the same file conversions as alias generation, including
+`.v` to `.vo`, and checks `_build/default`. A diagnostic on the source or
+output takes precedence over an existing artifact. An output older than its
+direct source stays pending. This is a file check, not a guarantee that Dune
+has rebuilt all dependencies. Cache hits can preserve old timestamps, and a
+failure reported only on an unlisted dependency can leave a file pending.
+
 # Other targets
 
 Beside `.v` files, one can add:
