@@ -14,6 +14,10 @@ import os
 import os.path
 import sys
 import argparse
+from pathlib import Path
+import re
+import subprocess
+import time
 import sexpdata
 
 def replace_extension(fn, is_alias):
@@ -114,9 +118,8 @@ def find_root(path):
 def make_arg_parser():
     parser = argparse.ArgumentParser(
         prog='build-list.py',
-        description=("Takes in a list of Rocq or C++ source files in a yaml" +
-                     "file and output a dune specification of an alias target that" +
-                     "causes the specification to be compiled"))
+        description="Generate Dune aliases from YAML lists of build targets.",
+        epilog="Use build-list.py wait --help to monitor an existing watch build.")
 
     parser.add_argument('filename', nargs='*')
     parser.add_argument('-o', '--output', type=str)
@@ -167,7 +170,108 @@ def parse_args():
         sys.exit(-1)
     return args
 
+def wait_targets(entries, root):
+    """Map workspace-relative outputs to the source paths Dune may report."""
+    targets = {}
+    for entry in entries:
+        if not isinstance(entry, (str, dict)) or not entry:
+            raise ValueError(f'Invalid target: {entry!r}')
+        if isinstance(entry, dict) or entry.startswith('@') or '*' in entry:
+            print(f'Skipping non-file dependency: {entry}', file=sys.stderr)
+            continue
+        source = (root / entry).resolve().relative_to(root)
+        target = Path(replace_extension(str(source), is_alias=False))
+        sources = targets.setdefault(target, set())
+        sources.add(source)
+        if target.suffix in ('.vo', '.output'):
+            sources.add(target.with_suffix('.v'))
+    return targets
+
+
+def diagnostic_paths(output, root):
+    # Dune reports Rocq errors against the source, often as an absolute path.
+    paths = set()
+    names = re.findall(r'^File "([^"]+)", lines? ', output, re.MULTILINE)
+    names += re.findall(r'^(?:Error: )?No rule found for (.+)$', output, re.MULTILINE)
+    for name in names:
+        path = (root / name).resolve()
+        for base in (root / '_build/default', root):
+            if path.is_relative_to(base):
+                paths.add(path.relative_to(base))
+                break
+    return paths
+
+
+def built(root, target, sources):
+    artifact = root / '_build/default' / target
+    try:
+        stamp = artifact.stat().st_mtime_ns
+        return artifact.is_file() and all(
+            not (root / src).is_file() or (root / src).stat().st_mtime_ns <= stamp
+            for src in sources if src != target
+        )
+    except FileNotFoundError:
+        return False
+
+
+def wait_for_files(root, targets):
+    pending = dict(targets)
+    failed = False
+    while pending:
+        ping = subprocess.run(['dune', 'rpc', 'ping'], cwd=root, capture_output=True, text=True)
+        if ping.returncode:
+            print(ping.stderr.strip() or 'Dune RPC unavailable', file=sys.stderr)
+            print('Still pending:', *pending, file=sys.stderr)
+            return 1
+        result = subprocess.run(['dune', 'diagnostics'], cwd=root, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.returncode:
+            print(result.stdout, file=sys.stderr)
+            return 1
+        errors = diagnostic_paths(result.stdout, root)
+        for target, sources in list(pending.items()):
+            if target in errors or sources & errors:
+                print(f'Error: {target}', flush=True)
+                failed = True
+            elif built(root, target, sources):
+                print(f'Built: {target}', flush=True)
+            else:
+                continue
+            del pending[target]
+        if pending:
+            time.sleep(2)
+    return int(failed)
+
+
+def wait_command(argv):
+    parser = argparse.ArgumentParser(prog='build-list.py wait',
+        description='Wait for file targets in an existing Dune watch build.')
+    parser.add_argument('name', nargs='?', default='build-list',
+                        help='Build list name in dev/build-list (default: build-list)')
+    parser.add_argument('-C', '--root', default=os.environ.get('WORKSPACE') or find_root(os.getcwd()),
+                        help='Workspace root (default: $WORKSPACE or nearest dune-workspace)')
+    args = parser.parse_args(argv)
+    root = Path(args.root).resolve()
+    name = args.name.removesuffix('.yml')
+    if not name or Path(name).name != name:
+        parser.error('expected a build list name')
+    path = root / 'dev/build-list' / (name + '.yml')
+    print(path, flush=True)
+    try:
+        entries = yaml.safe_load(path.read_text())
+        if not isinstance(entries, list):
+            parser.error('expected a YAML list of targets')
+        targets = wait_targets(entries, root)
+        if not targets:
+            parser.error('no file targets to wait for')
+        return wait_for_files(root, targets)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        parser.error(str(error))
+
+
 def main():
+    if sys.argv[1:2] == ['wait']:
+        sys.exit(wait_command(sys.argv[2:]))
     args = parse_args()
     os.chdir(args.root)
 
